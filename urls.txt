@@ -1,0 +1,3 @@
+http://books.toscrape.com/
+http://quotes.toscrape.com/
+http://example.com/
