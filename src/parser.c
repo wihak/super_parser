@@ -56,29 +56,45 @@ int parse_html(const char *html, const char *output_filename, const char *target
     int num_tags = 7;
 
     for (int i = 0; i < num_tags; i++) {
-        // Проверяем каждый тег из массива
         if (strstr(target_tags, simple_tags[i]) != NULL) {
             ptr = html;
             
-            // Склеиваем открывающий тег
+            // Ищем тег с открывающей скобкой
             char start_tag[16];
-            sprintf(start_tag, "<%s>", simple_tags[i]);
+            sprintf(start_tag, "<%s", simple_tags[i]);
             int shift = strlen(start_tag);
 
             while ((ptr = strstr(ptr, start_tag)) != NULL) {
-                ptr = ptr + shift; 
+                ptr += shift; // Пропускаем название тега
                 
-                const char *end = strchr(ptr, '<'); // Текст заканчивается там, где начинается следующий тег
-                if (end != NULL) {
-                    int length = end - ptr;
-                    if (length > 0 && length < 2048) {
-                        fprintf(out, "%s;%s;%.*s\n", source_url, simple_tags[i], length, ptr);
-                        count++;
+                // Проверяем, что это именно нужный тег, а не похожий
+                if (*ptr == ' ' || *ptr == '>' || *ptr == '\n') {
+                    
+                    // Пропускаем все атрибуты
+                    const char *content_start = strchr(ptr, '>');
+                    if (content_start != NULL) {
+                        content_start += 1; 
+                        
+                        // Ищем конец текста
+                        const char *content_end = strchr(content_start, '<');
+                        if (content_end != NULL) {
+                            int length = content_end - content_start;
+                            
+                            // Убираем пустые результаты
+                            if (length > 0 && length < 2048) {
+                                fprintf(out, "%s;%s;%.*s\n", source_url, simple_tags[i], length, content_start);
+                                count++;
+                            }
+                        }
                     }
                 }
+                ptr++;
             }
         }
     }
+
+    fclose(out);
+    return count;
 
     fclose(out);
     return count;

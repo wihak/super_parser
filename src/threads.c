@@ -34,24 +34,52 @@ int is_visited(const char *url) {
     return 0;
 }
 
-// Функция поиска дополнительных ссылок на странице
-void extract_and_add_links(const char *html, int current_depth) {
-    if (current_depth >= shared_config.max_depth) return; // Уперлись в лимит глубины
+// Вспомогательная функция для извлечения базового домена
+void get_base_domain(const char *url, char *base_domain) {
+    const char *domain_end = strstr(url + 8, "/"); // Пропускаем http:// или https://
+    if (domain_end != NULL) {
+        strncpy(base_domain, url, domain_end - url);
+        base_domain[domain_end - url] = '\0';
+    } else {
+        strcpy(base_domain, url);
+    }
+}
+
+// функция поиска ссылок (поддерживает относительные пути)
+void extract_and_add_links(const char *html, const char *source_url, int current_depth) {
+    if (current_depth >= shared_config.max_depth) return; 
+
+    char base_domain[256];
+    get_base_domain(source_url, base_domain);
 
     const char *ptr = html;
-    while ((ptr = strstr(ptr, "href=\"http")) != NULL) {
+    // Ищем ЛЮБЫЕ ссылки
+    while ((ptr = strstr(ptr, "href=\"")) != NULL) {
         ptr += 6; 
         const char *end = strchr(ptr, '"');
         if (end != NULL) {
             int len = end - ptr;
             if (len > 0 && len < 512) {
-                char new_url[512];
-                strncpy(new_url, ptr, len);
-                new_url[len] = '\0';
+                char raw_url[512];
+                strncpy(raw_url, ptr, len);
+                raw_url[len] = '\0';
+
+                char final_url[1024];
+                // Если ссылка начинается с http, оставляем как есть
+                if (strncmp(raw_url, "http", 4) == 0) {
+                    strcpy(final_url, raw_url);
+                } else {
+                    // Если ссылка относительная, склеиваем ее с базовым доменом
+                    if (raw_url[0] == '/') {
+                        snprintf(final_url, sizeof(final_url), "%s%s", base_domain, raw_url);
+                    } else {
+                        snprintf(final_url, sizeof(final_url), "%s/%s", base_domain, raw_url);
+                    }
+                }
 
                 pthread_mutex_lock(&mutex);
-                if (queue_tail < MAX_TASKS && !is_visited(new_url)) {
-                    strcpy(task_queue[queue_tail].url, new_url);
+                if (queue_tail < MAX_TASKS && !is_visited(final_url)) {
+                    strcpy(task_queue[queue_tail].url, final_url);
                     task_queue[queue_tail].depth = current_depth + 1;
                     queue_tail++;
                 }
@@ -104,7 +132,7 @@ void *thread_work(void *arg) {
             printf("[INFO] Поток %d закончил парсинг. Найдено %d элементов.\n", thread_id, found);
 
             // Ищем новые ссылки для продолжения работы
-            extract_and_add_links(html, current_task.depth);
+            extract_and_add_links(html, current_task.url, current_task.depth);
             
             pthread_mutex_lock(&mutex);
             active_threads--;

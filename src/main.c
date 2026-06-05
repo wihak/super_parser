@@ -62,11 +62,11 @@ int main() {
         strcpy(config.output_file, "result.csv"); // Файл результата по умолчанию
 
         printf("\nВведите стартовую ссылку (например, http://books.toscrape.com/): ");
-        char start_url[512];
-        fgets(start_url, sizeof(start_url), stdin);
-        start_url[strcspn(start_url, "\r\n")] = 0;
+        char url[512];
+        fgets(url, sizeof(url), stdin);
+        url[strcspn(url, "\r\n")] = 0;
 
-        strcpy(urls[0], start_url);
+        strcpy(urls[0], url);
         url_count = 1;
         printf("\n[INFO] Настройка завершена. Запуск парсера...\n");
 
